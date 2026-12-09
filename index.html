@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vocab.tui</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="pane" data-title="Modes">
+    <nav id="modes"></nav>
+    <div class="sub">Decks</div>
+    <nav id="decks"></nav>
+    <div class="side-foot">
+      <button class="chip" id="bHelp">? help</button>
+      <label class="chip pick" title="Pick your accent colour">colour <input type="color" id="accent" value="#1ed760" aria-label="Accent colour"></label>
+      <button class="chip" id="bAuto">o voice</button>
+    </div>
+  </aside>
+
+  <main class="pane" id="mainPane" data-title="~/vocab/learn"><div id="view"></div></main>
+
+  <footer class="pane player" data-title="Current word">
+    <div class="meter" id="eq" title="Level of the current word"><i style="--n:0"></i><i style="--n:1"></i><i style="--n:2"></i><i style="--n:3"></i><i style="--n:4"></i></div>
+    <div class="np"><b id="npT">no word yet</b><span id="npS">pick a deck</span></div>
+    <div class="prog"><span id="pct">0%</span><div class="gauge"><div id="fill"></div></div><span>mastered</span></div>
+    <div class="nums"><span>streak <b id="nStreak">0</b></span><span>best <b id="nBest">0</b></span><span>acc <b id="nAcc">–</b></span></div>
+    <div class="pbtn"><button class="chip" id="bSpeak">p say</button><button class="chip" id="bStar">s ★</button></div>
+  </footer>
+</div>
+
+<div id="boot"></div>
+
+<dialog id="help">
+  <h2>keybindings</h2>
+  <dl>
+    <dt>f t c l i</dt><dd>flashcards, type it, choice, list, insights</dd>
+    <dt>[ ]</dt><dd>previous / next deck</dd>
+    <dt>space</dt><dd>flip card</dd>
+    <dt>← →</dt><dd>previous / next card</dd>
+    <dt>x v</dt><dd>flashcard: again / got it</dd>
+    <dt>1-4</dt><dd>pick an answer in multiple choice</dd>
+    <dt>enter</dt><dd>check answer / continue</dd>
+    <dt>tab</dt><dd>reveal a letter while typing</dd>
+    <dt>esc</dt><dd>leave the input box so the other keys work</dd>
+    <dt>r</dt><dd>reverse direction (ES ⇄ EN)</dd>
+    <dt>s</dt><dd>star the current word (Starred deck)</dd>
+    <dt>p / o</dt><dd>say the word / auto-voice on or off</dd>
+    <dt>z</dt><dd>shuffle</dd>
+    <dt>h</dt><dd>list: cover a column</dd>
+    <dt>/</dt><dd>list: search</dd>
+    <dt>e</dt><dd>cycle preset accent colours (or use the colour picker)</dd>
+  </dl>
+  <p class="dim">Wrong answers return within a few words. Missed words collect in the Missed deck. Progress saves in your browser.</p>
+  <button class="btn go" onclick="this.closest('dialog').close()">close</button>
+</dialog>
+
+<script>
+/* ============ data ============ */
+// [spanish, english, category]  S = sport, H = body & mind, G = school & society, V = verbs, D = describing & linking words, N = health nouns, R = relationships
+const WORDS = [
+  ["el baloncesto","basketball","S"],["el caballo","horse","S"],["la carrera","race","S"],
+  ["el centro","centre, middle","G"],["el centro deportivo","sports centre","S"],
+  ["el cuidado","care, carefulness","H"],["el deporte","sport","S"],["el ejercicio","exercise","S"],
+  ["el equipo","team, equipment","S"],["el estilo (de vida)","(lifestyle)","H"],["el estrés","stress","H"],
+  ["la forma","shape, form, way","H"],["el gimnasio","gym","S"],["el instituto","secondary school","G"],
+  ["el juego","game","S"],["la medida","measure","H"],["la mente","mind","H"],["el nivel","level","G"],
+  ["el partido","(sports) match","S"],["el peso","weight","H"],["la razón","reason","G"],
+  ["el sobrepeso","obesity, excess weight","H"],["la sociedad","society","G"],["la variedad","variety","G"],
+  ["antes","before, beforehand","D"],["asistir","to attend","V"],["caminar","to walk","V"],
+  ["cansado/a","tired, tiring","D"],["correr","to run","V"],["cuidar","to take care of","V"],
+  ["dar un paseo","to go for a walk, stroll","V"],["descansar","to relax, rest","V"],["diario/a","daily","D"],
+  ["difícil","difficult, hard","D"],["durante","during","D"],["entrenar, entrenarse","to train; to train, go training","V"],
+  ["estar en forma","to be fit","V"],["junto/a","together","D"],["mantener","to keep, maintain","V"],
+  ["mejorar","to improve, make better","V"],["mental","mental","D"],["montar","to ride","V"],["nadar","to swim","V"],
+  ["practicar","to practise","V"],["recomendar","to recommend","V"],["reducir","to reduce","V"],["suficiente","sufficient, enough","D"],
+  ["bajar","to lower, go down","V"],["caer; caerse","to fall; fall over","V"],["continuar","to continue","V"],
+  ["crear","to create","V"],["doler","to hurt, be painful","V"],["dormir","to sleep","V"],
+  ["durar","to last","V"],["fumar","to smoke","V"],["llevar","to lead","V"],
+  ["matar","to kill","V"],["promover","to promote","V"],["respirar","to breathe","V"],
+  ["superar","to overcome, get over","V"],["tener que","to have to, must","V"],["abrazar","to hug","V"],
+  ["aguantar","to put up with, stand","V"],["apoyar","to support","V"],["comprender","to understand","V"],
+  ["confiar","to trust, confide","V"],["crecer","to grow, increase","V"],["criticar","to criticise","V"],
+  ["deber","to have to, must","V"],["discutir","to argue, discuss","V"],["disfrutar","to enjoy","V"],
+  ["enamorarse (de)","to fall in love (with)","V"],["engañar","to deceive, trick","V"],["entender","to understand","V"],
+  ["entenderse (bien)","to get on (well)","V"],["evitar","to avoid, prevent","V"],["gritar","to shout","V"],
+  ["guardar","to keep, save","V"],["intentar","to try, attempt (to)","V"],["llorar","to cry","V"],
+  ["molestar","to bother, annoy, upset","V"],["pelearse","to fight","V"],["permitir","to allow, permit","V"],
+  ["proteger","to protect","V"],["quejarse","to complain","V"],["respetar","to respect","V"],
+  ["reunirse","to get together","V"],["sentirse","to feel (+ adj.)","V"],["debido (a)","owing (to), due (to)","D"],
+  ["derecho/a","right","D"],["enfermo/a","ill, sick","D"],["es verdad (que)","it is true (that)","D"],
+  ["grave","serious, grave","D"],["hay que","you / one must","D"],["normalmente","normally","D"],
+  ["peligroso/a","dangerous","D"],["por eso","so, therefore","D"],["público/a","public","D"],
+  ["puro/a","pure, clean","D"],["rápidamente","quickly","D"],["saludable","healthy","D"],
+  ["seco/a","dry","D"],["social","social","D"],["el accidente","accident","N"],
+  ["el aire","air","N"],["la boca","mouth","N"],["el brazo","arm","N"],
+  ["la cabeza","head","N"],["el cáncer","cancer","N"],["el cerebro","brain","N"],
+  ["el cigarrillo","cigarette","N"],["el consumo","consumption","N"],["el corazón","heart","N"],
+  ["el cuerpo","body","N"],["el diente","tooth","N"],["el dolor","pain, ache","N"],
+  ["la droga","drug","N"],["la enfermedad","illness, disease","N"],["el gobierno","government","N"],
+  ["la herida","wound, injury","N"],["el hospital","hospital","N"],["la juventud","youth","N"],
+  ["la mano","hand","N"],["el/la médico/a","doctor","N"],["el peligro","danger","N"],
+  ["el pie","foot","N"],["la piel","skin","N"],["la pierna","leg","N"],
+  ["la presión","pressure","N"],["el riesgo","risk","N"],["la salud","health","N"],
+  ["la sangre","blood","N"],["el sueño","sleep","N"],["alegre","happy, cheerful, lively","R"],
+  ["la amistad","friendship","R"],["el amor","love","R"],["el comportamiento","behaviour","R"],
+  ["el conflicto","conflict","R"],["el consejo","(piece of) advice","R"],["el contacto","contact","R"],
+  ["contento/a","happy, pleased","R"],["la culpa","blame, fault","R"],["la decisión","decision","R"],
+  ["enojado/a","angry","R"],["el espacio","space, room","R"],["la falta","lack, shortage","R"],
+  ["familiar","(of) the family","R"],["feliz","happy, glad","R"],["la gente","people","R"],
+  ["el grupo","group","R"],["el humor","humour, mood","R"],["importante","important","R"],
+  ["la independencia","independence","R"],["(de) momento","(at) the moment","R"],["la noticia","news","R"],
+  ["el problema","problem","R"],["el secreto","secret","R"],["el sentido","sense, meaning","R"],
+  ["el sentimiento","feeling, sentiment","R"],["la soledad","solitude, loneliness","R"],["la vergüenza","embarrassment, shame","R"],
+  ["la vida","life","R"]
+];
+const MODES = [["learn","f","Flashcards"],["type","t","Type it"],["choice","c","Multiple choice"],["list","l","Word list"],["stats","i","Insights"]];
+const DECKS = [["all","All words"],["sport","Sport & games"],["body","Body & mind"],["gen","School & society"],["verbs","Verbs"],["desc","Describing & linking"],["health","Health nouns"],["rel","Relationships"],["star","Starred ★"],["miss","Missed"]];
+const ACCENTS = ["#1ed760","#ff4fa3","#ffb000","#3dd9eb","#9b7bff","#ff6b3d"];
+
+/* ============ helpers + storage ============ */
+const $ = s => document.querySelector(s);
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const KEY = "vocab-tui-v1";
+let S = { st: {}, stars: [], best: 0, r: 0, w: 0, accent: "#1ed760", auto: false };
+try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
+if (typeof S.accent !== "string") S.accent = "#1ed760";
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const st = k => S.st[k] || (S.st[k] = { r: 0, w: 0, lvl: 0, miss: false });
+const bars = n => "▰".repeat(n) + "▱".repeat(5 - n);
+
+// answers: lenient on accents, articles, brackets, and any one of several meanings
+const strip = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[()]/g, "").replace(/\s+/g, " ").trim().replace(/^(el\/la|el|la|los|las|the|a|an|to) /, "");
+function variants(t) {
+  const out = new Set();
+  [t, t.replace(/\(.*?\)/g, " ")].forEach(x => x.split(/[,;]/).forEach(p => {
+    [p, p.replace(/\/\w+/g, "")].forEach(q => { const v = strip(q); if (v) out.add(v); }); // cansado/a also accepts "cansado"
+  }));
+  return out;
+}
+
+/* ============ state ============ */
+let mode = "learn", deckId = "all", dir = true; // dir true = Spanish -> English
+let deck = [], idx = 0, queue = [], cur = null, phase = "ask", hintN = 0, hinted = false, timer = 0, listCover = "none", listQuery = "";
+const sess = { streak: 0 };
+const view = $("#view");
+
+const inDeck = {
+  all: () => true, sport: w => w[2] === "S", body: w => w[2] === "H", gen: w => w[2] === "G", verbs: w => w[2] === "V", desc: w => w[2] === "D", health: w => w[2] === "N", rel: w => w[2] === "R",
+  star: w => S.stars.includes(w[0]), miss: w => st(w[0]).miss
+};
+const getDeck = (id = deckId) => WORDS.filter(inDeck[id]);
+
+/* ============ sidebar + player ============ */
+function renderSide() {
+  $("#modes").innerHTML = MODES.map(([m, k, n]) => `<button class="item ${m === mode ? "on" : ""}" data-m="${m}"><span class="k">${k}</span>${n}</button>`).join("");
+  $("#decks").innerHTML = DECKS.map(([d, n]) => `<button class="item ${d === deckId ? "on" : ""}" data-d="${d}">${n}<em>${getDeck(d).length}</em></button>`).join("");
+}
+function renderPlayer(bump) {
+  const d = getDeck(), tot = d.reduce((a, w) => a + st(w[0]).lvl, 0), p = d.length ? Math.round(tot / (d.length * 5) * 100) : 0;
+  $("#fill").style.width = p + "%"; $("#pct").textContent = p + "%";
+  $("#nStreak").textContent = sess.streak; $("#nBest").textContent = S.best;
+  $("#nAcc").textContent = S.r + S.w ? Math.round(S.r / (S.r + S.w) * 100) + "%" : "–";
+  const w = cur || deck[idx];
+  $("#npT").textContent = w ? (dir ? w[0] : w[1]) : "no word yet";
+  $("#npS").textContent = w ? `${DECKS.find(x => x[0] === deckId)[1]} · ${S.stars.includes(w[0]) ? "★ " : ""}${bars(st(w[0]).lvl)}` : "pick a deck";
+  $("#bStar").style.color = w && S.stars.includes(w[0]) ? "var(--accent)" : "";
+  $("#bAuto").textContent = "o voice " + (S.auto ? "on" : "off");
+  [...$("#eq").children].forEach((b, i) => b.classList.toggle("on", !!w && i < st(w[0]).lvl));
+  if (bump) { const n = $("#nStreak"); n.classList.remove("up"); void n.offsetWidth; n.classList.add("up"); }
+}
+function pop(text, bad) {
+  const el = document.createElement("span"), r = $("#fill").getBoundingClientRect();
+  el.className = "pop" + (bad ? " bad" : ""); el.textContent = text;
+  el.style.left = Math.max(20, r.left + r.width - 10) + "px"; el.style.top = (r.top - 8) + "px";
+  document.body.append(el); setTimeout(() => el.remove(), 1200);
+}
+function banner(text) {
+  const el = document.createElement("div"); el.className = "banner"; el.textContent = text;
+  document.body.append(el); setTimeout(() => el.remove(), 1200);
+}
+function hot() { const e = $("#eq"); e.classList.add("hot"); setTimeout(() => e.classList.remove("hot"), 1400); }
+
+/* ============ scoring ============ */
+function record(w, ok, usedHint) {
+  const s = st(w[0]);
+  if (ok) {
+    if (!usedHint) { s.lvl = Math.min(5, s.lvl + 1); sess.streak++; }
+    s.r++; s.miss = false; S.r++;
+    pop(usedHint ? "ok" : "+1"); hot();
+    if (sess.streak && sess.streak % 5 === 0 && !usedHint) banner("STREAK x" + sess.streak);
+  } else {
+    s.lvl = Math.max(0, s.lvl - 2); s.w++; s.miss = true; S.w++; sess.streak = 0;
+    pop("miss", true);
+  }
+  S.best = Math.max(S.best, sess.streak);
+  save(); renderSide(); renderPlayer(ok);
+}
+
+/* ============ speech ============ */
+function speak(t) {
+  if (!("speechSynthesis" in window) || !t) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(t); u.lang = "es-ES"; u.rate = .9; speechSynthesis.speak(u);
+}
+const autoSpeak = reveal => { if (S.auto && cur && dir !== reveal) speak(cur[0]); };
+
+/* ============ navigation ============ */
+function setMode(m) { clearTimeout(timer); mode = m; cur = null; phase = "ask"; render(); }
+function setDeck(d) { clearTimeout(timer); deckId = d; deck = getDeck(); idx = 0; queue = []; cur = null; phase = "ask"; render(); }
+function nextWord() {
+  if (!queue.length) queue = shuffle(deck);
+  let w = queue.shift();
+  if (w === cur && queue.length) { queue.push(w); w = queue.shift(); }
+  return w;
+}
+function next() { clearTimeout(timer); cur = nextWord(); phase = "ask"; hintN = 0; hinted = false; render(); }
+function render() {
+  deck = getDeck();
+  $("#mainPane").dataset.title = `~/vocab/${DECKS.find(x => x[0] === deckId)[1].toLowerCase().replace(/[^a-z]+/g, "-")}/${mode}`;
+  if (!deck.length && mode !== "stats") {
+    view.innerHTML = `<div class="empty">No words in this deck yet.<br>${deckId === "star" ? "Press <b>s</b> on a word to star it." : "Get a few wrong and they will land here."} <span class="cursor"></span></div>`;
+    cur = null; renderSide(); renderPlayer(); return;
+  }
+  if (mode === "type" || mode === "choice") { if (!cur || !deck.includes(cur)) { queue = []; cur = nextWord(); phase = "ask"; hintN = 0; hinted = false; } }
+  ({ learn: vLearn, type: vType, choice: vChoice, list: vList, stats: vStats })[mode]();
+  view.classList.remove("enter"); void view.offsetWidth; view.classList.add("enter");
+  renderSide(); renderPlayer();
+}
+const dirTag = () => `<span class="tag">${dir ? "ES → EN" : "EN → ES"}</span>`;
+const starBtn = w => `<button class="star ${S.stars.includes(w[0]) ? "on" : ""}" data-act="star" title="star (s)">${S.stars.includes(w[0]) ? "★" : "☆"}</button>`;
+
+/* ============ view: flashcards ============ */
+let flipped = false;
+function vLearn() {
+  if (idx >= deck.length) idx = 0;
+  const w = deck[idx]; cur = w; flipped = false;
+  view.innerHTML = `
+    <div class="row">${dirTag()}<span class="dim">card ${idx + 1}/${deck.length}</span><span class="grow"></span><span class="lvl">${bars(st(w[0]).lvl)}</span>${starBtn(w)}</div>
+    <div class="scene"><div class="tcard" id="tc" data-act="flip">
+      <div class="face front"><small>${dir ? "ES" : "EN"}</small><span>${dir ? w[0] : w[1]}</span></div>
+      <div class="face back"><small>${dir ? "EN" : "ES"}</small><span>${dir ? w[1] : w[0]}</span></div>
+    </div></div>
+    <div class="ctrl">
+      <button class="btn" data-act="prev">← prev</button>
+      <button class="btn" data-act="again">x again</button>
+      <button class="btn" data-act="flip">space flip</button>
+      <button class="btn go" data-act="got">v got it</button>
+      <button class="btn" data-act="skip">next →</button>
+    </div>
+    <div class="keys"><b>again</b> brings the word back in a few cards. <b>got it</b> raises its level.</div>`;
+  autoSpeak(false);
+}
+function flip() {
+  flipped = !flipped; $("#tc").classList.toggle("flipped", flipped);
+  if (flipped) autoSpeak(true);
+}
+function learnStep(n) { idx = (idx + n + deck.length) % deck.length; vLearnAnimate(); }
+function vLearnAnimate() { vLearn(); view.classList.remove("enter"); void view.offsetWidth; view.classList.add("enter"); renderPlayer(); }
+
+/* ============ view: type it ============ */
+const primary = t => (t.split(/[,;]/)[0].replace(/\(.*?\)/g, "").trim() || t.replace(/[()]/g, ""));
+const targetOf = () => dir ? cur[1] : cur[0];
+function vType() {
+  view.innerHTML = `
+    <div class="row">${dirTag()}<span class="dim">type the ${dir ? "English" : "Spanish"}</span><span class="grow"></span><span class="lvl">${bars(st(cur[0]).lvl)}</span>${starBtn(cur)}</div>
+    <div class="qword">${dir ? cur[0] : cur[1]}</div>
+    <div class="inputline" id="il"><span>❯</span><input id="ans" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your answer"></div>
+    <div class="hintline" id="hint"></div>
+    <div class="fb" id="fb"></div>
+    <div class="keys"><b>enter</b> check · <b>tab</b> reveal a letter · <b>r</b> reverse · accents and el/la are optional</div>`;
+  const inp = $("#ans"); inp.focus();
+  inp.addEventListener("keydown", e => {
+    if (e.key === "Enter") { e.preventDefault(); submitType(); }
+    else if (e.key === "Tab") { e.preventDefault(); if (phase === "ask") { hinted = true; hintN++; showHint(); } }
+    else if (e.key === "Escape") inp.blur();
+  });
+  autoSpeak(false);
+}
+const sameMeaning = (a, b) => { const m = variants(a[1]); return [...variants(b[1])].some(v => m.has(v)); };
+// English -> Spanish also accepts another word with an overlapping meaning (e.g. entender / comprender)
+function matches(g) {
+  const s = strip(g);
+  if (variants(targetOf()).has(s)) return true;
+  return !dir && WORDS.some(w => w !== cur && sameMeaning(w, cur) && variants(w[0]).has(s));
+}
+function showHint() {
+  const t = primary(targetOf()); hintN = Math.min(hintN, t.length);
+  $("#hint").textContent = [...t].map((c, i) => c === " " ? "  " : i < hintN ? c : "_").join(" ");
+}
+function reveal(text) {
+  return [...text].map((c, i) => `<i style="--i:${i}">${c === " " ? "&nbsp;" : c}</i>`).join("");
+}
+function submitType() {
+  const inp = $("#ans"), il = $("#il"), fb = $("#fb");
+  if (phase === "done") return next();
+  const g = inp.value.trim(); if (!g) return;
+  const ok = matches(g);
+  const flash = c => { il.classList.remove("good", "bad"); void il.offsetWidth; il.classList.add(c); };
+  if (phase === "ask") {
+    if (ok) {
+      record(cur, true, hinted); phase = "done"; inp.readOnly = true; flash("good");
+      fb.innerHTML = `<div class="good">✓ correct</div><div class="dim">${cur[0]} = ${cur[1]}</div>`;
+      autoSpeak(true); timer = setTimeout(next, 1400);
+    } else {
+      record(cur, false); queue.splice(Math.min(3, queue.length), 0, cur);
+      phase = "retype"; flash("bad"); inp.value = ""; inp.placeholder = "type it again to lock it in";
+      const t = targetOf();
+      fb.innerHTML = `<div class="oops"><div>✗ <s>${g.replace(/</g, "&lt;")}</s></div><div class="reveal">${reveal(t)}</div><div class="dim">${cur[0]} = ${cur[1]}<br>it will come back in a few words</div></div>`;
+      autoSpeak(true); renderPlayer();
+    }
+  } else if (phase === "retype") {
+    if (ok) { phase = "done"; inp.readOnly = true; flash("good"); fb.insertAdjacentHTML("beforeend", `<div class="good" style="margin-top:8px">✓ locked in</div>`); timer = setTimeout(next, 900); }
+    else { flash("bad"); inp.value = ""; }
+  }
+}
+
+/* ============ view: multiple choice ============ */
+let opts = [];
+function vChoice() {
+  const t = dir ? 1 : 0;
+  const others = WORDS.filter(x => x !== cur && !sameMeaning(x, cur)), same = shuffle(others.filter(x => x[2] === cur[2])), rest = shuffle(others.filter(x => x[2] !== cur[2]));
+  opts = shuffle([cur, ...same.concat(rest).slice(0, 3)]);
+  view.innerHTML = `
+    <div class="row">${dirTag()}<span class="dim">pick the match</span><span class="grow"></span><span class="lvl">${bars(st(cur[0]).lvl)}</span>${starBtn(cur)}</div>
+    <div class="qword">${dir ? cur[0] : cur[1]}</div>
+    <div class="opts">${opts.map((o, i) => `<button class="opt" data-i="${i}"><span class="k">${i + 1}</span>${o[t]}</button>`).join("")}</div>
+    <div class="fb" id="fb"></div>
+    <div class="keys"><b>1-4</b> choose · <b>enter</b> continue · wrong answers repeat soon</div>`;
+  autoSpeak(false);
+}
+function choose(i) {
+  if (phase !== "ask" || !opts[i]) return;
+  const ok = opts[i] === cur, btns = [...view.querySelectorAll(".opt")];
+  phase = "done"; btns.forEach(b => b.disabled = true);
+  btns[opts.indexOf(cur)].classList.add("right");
+  if (!ok) { btns[i].classList.add("wrong"); queue.splice(Math.min(3, queue.length), 0, cur); }
+  record(cur, ok);
+  $("#fb").innerHTML = ok ? `<div class="good">✓ correct</div>` : `<div class="oops"><div class="reveal">${reveal(dir ? cur[1] : cur[0])}</div><div class="dim">${cur[0]} = ${cur[1]}<br>it will come back in a few words · enter to continue</div></div>`;
+  autoSpeak(true);
+  if (ok) timer = setTimeout(next, 1000);
+}
+
+/* ============ view: list ============ */
+function vList() {
+  view.innerHTML = `
+    <div class="row"><input class="search" id="q" placeholder="/ search" value="${listQuery}" autocomplete="off"><button class="btn" data-act="cover">h cover: ${listCover}</button></div>
+    <table><thead><tr><th></th><th>Spanish</th><th>English</th><th>Level</th></tr></thead><tbody id="rows"></tbody></table>
+    <div class="keys">click a ★ to star · click a covered cell to reveal it</div>`;
+  $("#q").oninput = e => { listQuery = e.target.value; rows(); };
+  $("#q").onkeydown = e => { if (e.key === "Escape") e.target.blur(); };
+  rows();
+}
+function rows() {
+  const q = listQuery.toLowerCase();
+  $("#rows").innerHTML = deck.filter(w => (w[0] + " " + w[1]).toLowerCase().includes(q)).map((w, i) =>
+    `<tr style="--i:${i}"><td><button class="star ${S.stars.includes(w[0]) ? "on" : ""}" data-star="${w[0]}">${S.stars.includes(w[0]) ? "★" : "☆"}</button></td>
+     <td class="${listCover === "es" ? "cover" : ""}">${w[0]}</td><td class="${listCover === "en" ? "cover" : ""}">${w[1]}</td><td class="lvl">${bars(st(w[0]).lvl)}</td></tr>`).join("");
+}
+
+/* ============ view: insights ============ */
+function vStats() {
+  const all = WORDS.map(w => st(w[0])), mastered = all.filter(s => s.lvl >= 4).length, total = S.r + S.w;
+  const hist = [0, 1, 2, 3, 4, 5].map(l => all.filter(s => s.lvl === l).length);
+  const hard = WORDS.filter(w => st(w[0]).w).sort((a, b) => st(b[0]).w - st(a[0]).w).slice(0, 5);
+  view.innerHTML = `
+    <div class="cards">
+      ${[["accuracy", total ? Math.round(S.r / total * 100) + "%" : "–"], ["answered", total], ["best streak", S.best], ["mastered", mastered + "/" + WORDS.length]]
+        .map(([l, v], i) => `<div class="stat" style="--i:${i}"><b>${v}</b>${l}</div>`).join("")}
+    </div>
+    <div class="sub" style="margin-left:0">Words by level</div>
+    <div class="hist">${hist.map((n, l) => `<span class="lvl">${bars(l)}</span><div class="hbar"><i data-w="${n / WORDS.length * 100}"></i></div><span>${n}</span>`).join("")}</div>
+    <div class="sub" style="margin-left:0">Toughest words</div>
+    ${hard.length ? hard.map(w => `<div>${w[0]} <span class="dim">= ${w[1]} · missed ${st(w[0]).w}×</span></div>`).join("") : `<div class="dim">None yet. Go play something.</div>`}
+    <div class="ctrl"><button class="btn" data-act="reset">reset progress</button></div>`;
+  requestAnimationFrame(() => requestAnimationFrame(() => view.querySelectorAll(".hbar i").forEach(i => i.style.width = i.dataset.w + "%")));
+  cur = null;
+}
+
+/* ============ events ============ */
+function toggleStar() {
+  const w = cur || deck[idx]; if (!w) return;
+  const i = S.stars.indexOf(w[0]); i < 0 ? S.stars.push(w[0]) : S.stars.splice(i, 1);
+  save(); pop(i < 0 ? "★" : "☆");
+  document.querySelectorAll('[data-act="star"]').forEach(b => { b.classList.toggle("on", i < 0); b.textContent = i < 0 ? "★" : "☆"; });
+  if (mode === "list") rows();
+  renderSide(); renderPlayer();
+}
+function setAccent(hex, persist) {
+  S.accent = hex;
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  const L = (0.299 * r + 0.587 * g + 0.114 * b) / 255, lift = L < 0.3 ? 0.45 : 0; // very dark picks get lightened so text stays readable
+  const shown = "#" + [r, g, b].map(v => Math.round(v + (255 - v) * lift).toString(16).padStart(2, "0")).join("");
+  const root = document.documentElement.style;
+  root.setProperty("--accent", shown);
+  root.setProperty("--on-accent", (L + lift * (1 - L)) > 0.55 ? "#06100a" : "#ffffff");
+  $("#accent").value = hex;
+  if (persist) save();
+}
+const cycleAccent = () => setAccent(ACCENTS[(ACCENTS.indexOf(S.accent) + 1) % ACCENTS.length], true);
+const toggleAuto = () => { S.auto = !S.auto; save(); renderPlayer(); if (S.auto && cur) speak(cur[0]); };
+const reverse = () => { dir = !dir; if (mode === "learn") vLearnAnimate(); else render(); };
+
+document.addEventListener("click", e => {
+  const m = e.target.closest("[data-m]"), d = e.target.closest("[data-d]"), a = e.target.closest("[data-act]"), o = e.target.closest(".opt"), s = e.target.closest("[data-star]"), c = e.target.closest("td.cover");
+  if (m) return setMode(m.dataset.m);
+  if (d) return setDeck(d.dataset.d);
+  if (o) return choose(+o.dataset.i);
+  if (c) return c.classList.toggle("show");
+  if (s) { const k = s.dataset.star, i = S.stars.indexOf(k); i < 0 ? S.stars.push(k) : S.stars.splice(i, 1); save(); rows(); renderSide(); return; }
+  if (a) ({
+    flip, star: toggleStar, prev: () => learnStep(-1), skip: () => learnStep(1),
+    again: () => { record(cur, false); deck.splice(Math.min(idx + 4, deck.length), 0, cur); learnStep(1); },
+    got: () => { record(cur, true); learnStep(1); },
+    cover: () => { listCover = { none: "en", en: "es", es: "none" }[listCover]; vList(); },
+    reset: () => { if (confirm("Erase all progress and stars?")) { S.st = {}; S.stars = []; S.best = S.r = S.w = 0; save(); sess.streak = 0; render(); } }
+  })[a.dataset.act]();
+});
+$("#bHelp").onclick = () => $("#help").showModal();
+$("#accent").oninput = e => setAccent(e.target.value, true);
+$("#bAuto").onclick = toggleAuto;
+$("#bSpeak").onclick = () => cur && speak(cur[0]) || deck[idx] && speak(deck[idx][0]);
+$("#bStar").onclick = toggleStar;
+
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const boot = $("#boot"); if (boot) return endBoot();
+  if ($("#help").open) return;
+  if (e.target.tagName === "INPUT") return;
+  const k = e.key;
+  if (k === "?") return $("#help").showModal();
+  const mm = MODES.find(x => x[1] === k); if (mm) return setMode(mm[0]);
+  const di = DECKS.findIndex(x => x[0] === deckId);
+  if (k === "[") return setDeck(DECKS[(di + DECKS.length - 1) % DECKS.length][0]);
+  if (k === "]") return setDeck(DECKS[(di + 1) % DECKS.length][0]);
+  if (k === "r") return reverse();
+  if (k === "s") return toggleStar();
+  if (k === "p") return (cur || deck[idx]) && speak((cur || deck[idx])[0]);
+  if (k === "o") return toggleAuto();
+  if (k === "e") return cycleAccent();
+  if (k === "z") { deck = shuffle(deck); queue = []; idx = 0; return mode === "learn" ? (WORDS.length, vLearnShuffle()) : next(); }
+  if (mode === "learn") {
+    if (k === " ") { e.preventDefault(); flip(); }
+    else if (k === "ArrowRight") learnStep(1);
+    else if (k === "ArrowLeft") learnStep(-1);
+    else if (k === "x") document.querySelector('[data-act="again"]').click();
+    else if (k === "v") document.querySelector('[data-act="got"]').click();
+  } else if (mode === "choice") {
+    if (k >= "1" && k <= "4") choose(+k - 1); else if (k === "Enter" && phase === "done") next();
+  } else if (mode === "type") {
+    if (k === "Enter") { phase === "done" ? next() : $("#ans") && $("#ans").focus(); }
+  } else if (mode === "list") {
+    if (k === "/") { e.preventDefault(); $("#q").focus(); } else if (k === "h") document.querySelector('[data-act="cover"]').click();
+  }
+});
+function vLearnShuffle() { const d = shuffle(getDeck()); deck = d; idx = 0; vLearnAnimate(); }
+
+/* ============ boot ============ */
+function endBoot() { const b = $("#boot"); if (!b) return; b.classList.add("out"); setTimeout(() => b.remove(), 500); }
+const bootLines = ["$ mount vocab.db", `found ${WORDS.length} words in ${DECKS.length - 2} decks`, "restoring session…", "ready. press ? for keys"];
+bootLines.forEach((t, i) => setTimeout(() => { const b = $("#boot"); if (b) b.insertAdjacentHTML("beforeend", `<div>${i === bootLines.length - 1 ? t + ' <span class="cursor"></span>' : t}</div>`); }, i * 320));
+setTimeout(endBoot, bootLines.length * 320 + 500);
+$("#boot").addEventListener("click", endBoot);
+
+setAccent(S.accent);
+render();
+</script>
+</body>
+</html>
